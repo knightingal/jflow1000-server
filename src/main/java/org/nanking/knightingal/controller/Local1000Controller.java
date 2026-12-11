@@ -7,6 +7,7 @@ import jakarta.persistence.criteria.Predicate;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.nanking.knightingal.AppConfiguration;
+import org.nanking.knightingal.vo.AlbumConfigVO;
 import org.nanking.knightingal.warlock.WarlockImage;
 import org.nanking.knightingal.warlock.WarlockParser;
 import org.nanking.knightingal.warlock.WarlockSection;
@@ -25,6 +26,8 @@ import org.nanking.knightingal.util.AvifUtil.ImgSize;
 import org.nanking.knightingal.util.WebpUtil.WebpImageSize;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationContext;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -739,8 +742,41 @@ public class Local1000Controller {
 
   /** Returns all album configurations. */
   @GetMapping("/albumConfig/list")
-  public List<AlbumConfig> albumConfigList() {
-    return local1000AlbumConfigDao.findAll();
+  public List<AlbumConfigVO> albumConfigList() {
+    List<AlbumConfig> albumConfigs = local1000AlbumConfigDao.findAll();
+    return albumConfigs.stream().map(albumConfig -> {
+      String album = albumConfig.getName();
+      Pageable pageable = Pageable.ofSize(10);
+      Page<Flow1000Section> flow1000SectionPage = local1000SectionDao.findAll(
+        (Specification<Flow1000Section>) (root, query, builder) -> {
+          List<Predicate> predicates = new ArrayList<>();
+          Predicate albumPredicate = builder.equal(root.get("album"), album);
+          predicates.add(albumPredicate);
+          return builder.and(predicates.toArray(new Predicate[] {}));
+        }, pageable
+      );
+      List<PicIndex> flow1000SectionList = flow1000SectionPage.get().map(flow1000Section -> new PicIndex(
+        flow1000Section.getId(),
+        flow1000Section.getDirName(),
+        flow1000Section.getCreateTime(),
+        flow1000Section.getCover(),
+        flow1000Section.getCoverWidth(),
+        flow1000Section.getCoverHeight(),
+        flow1000Section.getAlbum(),
+        flow1000Section.getName(),
+        PicIndex.ClientStatus.valueOf(flow1000Section.getClientStatus().name()))).toList();
+
+        return new AlbumConfigVO(
+                albumConfig.getId(),
+                albumConfig.getName(),
+                albumConfig.isEncrypted(),
+                albumConfig.getEncryptedPath(),
+                albumConfig.getSourcePath(),
+                albumConfig.getBaseUrl(),
+                albumConfig.getCoverSection(),
+                flow1000SectionList
+        );
+    }).toList();
   }
 
   /** Strips the date-time prefix from section names that match the configured pattern. */
