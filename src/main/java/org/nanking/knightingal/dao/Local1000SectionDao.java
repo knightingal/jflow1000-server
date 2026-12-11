@@ -2,11 +2,13 @@ package org.nanking.knightingal.dao;
 
 import org.nanking.knightingal.annotation.Repo;
 import org.nanking.knightingal.bean.Flow1000Section;
+import org.springframework.data.domain.Page;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.lang.Nullable;
 
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Pageable;
 
 /**
  * @author Knightingal
@@ -57,6 +59,8 @@ public interface Local1000SectionDao {
    * @return never {@literal null}.
    */
   List<Flow1000Section> findAll(@Nullable Specification<Flow1000Section> spec);
+
+  Page<Flow1000Section> findAll(@Nullable Specification<Flow1000Section> spec, Pageable pageable);
 
   List<Flow1000Section> saveAllAndFlush(Iterable<Flow1000Section> entities);
 
