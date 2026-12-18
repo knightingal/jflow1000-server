@@ -475,7 +475,10 @@ public class Local1000Controller {
       @RequestParam(value = "time_stamp", defaultValue = "19700101000000") String timeStamp,
       @RequestParam(value = "searchKey", required = false) String searchKey,
       @RequestParam(value = "client_status", required = false) String clientStatus,
-      @RequestParam(value = "album", required = false) String album) {
+      @RequestParam(value = "album", required = false) String album,
+      @RequestParam(value = "page", required = false) Integer page,
+      @RequestParam(value = "pageSize", required = false) Integer pageSize
+    ) {
     LOG.info("handle /picIndexAjax, timeStamp={}", timeStamp);
     Flow1000Section.ClientStatus clientStatusCondition = null;
     if (clientStatus != null && !clientStatus.isEmpty()) {
@@ -487,38 +490,53 @@ public class Local1000Controller {
     }
 
     Flow1000Section.ClientStatus finalClientStatusCondition = clientStatusCondition;
-    List<Flow1000Section> flow1000SectionList = local1000SectionDao.findAll(
-        (Specification<Flow1000Section>) (root, query, builder) -> {
-          List<Predicate> predicates = new ArrayList<>();
-          if (album != null && !album.isEmpty()) {
-            Predicate albumPredicate = builder.equal(root.get("album"), album);
-            predicates.add(albumPredicate);
-          }
+    Specification<Flow1000Section> spec = (Specification<Flow1000Section>) (root, query, builder) -> {
+      List<Predicate> predicates = new ArrayList<>();
+      if (album != null && !album.isEmpty()) {
+        Predicate albumPredicate = builder.equal(root.get("album"), album);
+        predicates.add(albumPredicate);
+      }
 
-          if (searchKey != null && !searchKey.isEmpty()) {
-            String name = "%" + searchKey + "%";
-            Predicate albumPredicate = builder.like(root.get("name"), name);
-            predicates.add(albumPredicate);
-          }
-          if (finalClientStatusCondition != null) {
-            Predicate albumPredicate = builder.equal(root.get("clientStatus"), finalClientStatusCondition);
-            predicates.add(albumPredicate);
-          }
-          Predicate createTimePredicate = builder.greaterThan(root.get("createTime"), timeStamp);
-          predicates.add(createTimePredicate);
-          return builder.and(predicates.toArray(new Predicate[] {}));
-        });
+      if (searchKey != null && !searchKey.isEmpty()) {
+        String name = "%" + searchKey + "%";
+        Predicate albumPredicate = builder.like(root.get("name"), name);
+        predicates.add(albumPredicate);
+      }
+      if (finalClientStatusCondition != null) {
+        Predicate albumPredicate = builder.equal(root.get("clientStatus"), finalClientStatusCondition);
+        predicates.add(albumPredicate);
+      }
+      Predicate createTimePredicate = builder.greaterThan(root.get("createTime"), timeStamp);
+      predicates.add(createTimePredicate);
+      return builder.and(predicates.toArray(new Predicate[] {}));
+    };
 
-    return flow1000SectionList.stream().map(flow1000Section -> new PicIndex(
-        flow1000Section.getId(),
-        flow1000Section.getDirName(),
-        flow1000Section.getCreateTime(),
-        flow1000Section.getCover(),
-        flow1000Section.getCoverWidth(),
-        flow1000Section.getCoverHeight(),
-        flow1000Section.getAlbum(),
-        flow1000Section.getName(),
-        PicIndex.ClientStatus.valueOf(flow1000Section.getClientStatus().name()))).toList();
+    if (page != null && pageSize != null) {
+      Pageable pageable = Pageable.ofSize(pageSize).withPage(page - 1);
+      Page<Flow1000Section> flow1000SectionPage = local1000SectionDao.findAll(spec, pageable);
+      return flow1000SectionPage.stream().map(flow1000Section -> new PicIndex(
+              flow1000Section.getId(),
+              flow1000Section.getDirName(),
+              flow1000Section.getCreateTime(),
+              flow1000Section.getCover(),
+              flow1000Section.getCoverWidth(),
+              flow1000Section.getCoverHeight(),
+              flow1000Section.getAlbum(),
+              flow1000Section.getName(),
+              PicIndex.ClientStatus.valueOf(flow1000Section.getClientStatus().name()))).toList();
+    } else {
+      List<Flow1000Section> flow1000SectionList = local1000SectionDao.findAll(spec);
+      return flow1000SectionList.stream().map(flow1000Section -> new PicIndex(
+              flow1000Section.getId(),
+              flow1000Section.getDirName(),
+              flow1000Section.getCreateTime(),
+              flow1000Section.getCover(),
+              flow1000Section.getCoverWidth(),
+              flow1000Section.getCoverHeight(),
+              flow1000Section.getAlbum(),
+              flow1000Section.getName(),
+              PicIndex.ClientStatus.valueOf(flow1000Section.getClientStatus().name()))).toList();
+    }
   }
 
   /** Downloads images from the given URLs, saves them to disk, and notifies clients via WebSocket when complete. */
