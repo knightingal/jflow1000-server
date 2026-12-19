@@ -27,6 +27,7 @@ import org.nanking.knightingal.util.WebpUtil.WebpImageSize;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationContext;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
@@ -471,7 +472,7 @@ public class Local1000Controller {
 
   /** Queries section indices created after the given timestamp, with optional filters for album, search key, and client status. */
   @RequestMapping("/picIndexAjax")
-  public List<PicIndex> picIndexAjax(
+  public Object picIndexAjax(
       @RequestParam(value = "time_stamp", defaultValue = "19700101000000") String timeStamp,
       @RequestParam(value = "searchKey", required = false) String searchKey,
       @RequestParam(value = "client_status", required = false) String clientStatus,
@@ -514,7 +515,8 @@ public class Local1000Controller {
     if (page != null && pageSize != null) {
       Pageable pageable = Pageable.ofSize(pageSize).withPage(page - 1);
       Page<Flow1000Section> flow1000SectionPage = local1000SectionDao.findAll(spec, pageable);
-      return flow1000SectionPage.stream().map(flow1000Section -> new PicIndex(
+
+      List<PicIndex> content = flow1000SectionPage.stream().map(flow1000Section -> new PicIndex(
               flow1000Section.getId(),
               flow1000Section.getDirName(),
               flow1000Section.getCreateTime(),
@@ -524,6 +526,8 @@ public class Local1000Controller {
               flow1000Section.getAlbum(),
               flow1000Section.getName(),
               PicIndex.ClientStatus.valueOf(flow1000Section.getClientStatus().name()))).toList();
+      Page<PicIndex> picIndexPage = new PageImpl<>(content, pageable, flow1000SectionPage.getTotalElements());
+      return picIndexPage;
     } else {
       List<Flow1000Section> flow1000SectionList = local1000SectionDao.findAll(spec);
       return flow1000SectionList.stream().map(flow1000Section -> new PicIndex(
